@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isValidCompanion(data) {
+      return data.keys().hasAll(['userId', 'name', 'role', 'gender', 'personality', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 50
+        && data.role is string && data.role.size() <= 50
+        && data.gender is string && data.gender.size() <= 20
+        && data.get('nationality', '') is string && data.get('nationality', '').size() <= 50
+        && data.personality is string && data.personality.size() <= 200
+        && data.get('interests', '') is string && data.get('interests', '').size() <= 500
+        && data.get('clothingStyle', '') is string && data.get('clothingStyle', '').size() <= 50
+        && data.get('clothing', '') is string && data.get('clothing', '').size() <= 50
+        && data.get('clothingColor', '') is string && data.get('clothingColor', '').size() <= 50
+        && data.get('hairstyle', '') is string && data.get('hairstyle', '').size() <= 50
+        && data.get('hairColor', '') is string && data.get('hairColor', '').size() <= 50
+        && data.get('skinTone', '') is string && data.get('skinTone', '').size() <= 50
+        && data.get('eyes', '') is string && data.get('eyes', '').size() <= 50
+        && data.get('height', '') is string && data.get('height', '').size() <= 50
+        && data.get('glasses', false) is bool
+        && data.createdAt is number
+        && data.updatedAt is number;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['userId', 'role', 'text', 'createdAt'])
+        && data.userId == request.auth.uid
+        && data.role in ['user', 'model']
+        && data.text is string && data.text.size() <= 4000
+        && data.createdAt is number
+        && data.get('timestamp', 0) is number
+        && data.get('reaction', '') is string && data.get('reaction', '').size() <= 20;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['name', 'age', 'education', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.age is string && data.age.size() > 0 && data.age.size() <= 10
+        && data.education is string && data.education.size() > 0 && data.education.size() <= 200
+        && data.get('isPremium', false) is bool
+        && data.createdAt is number;
+    }
+
+    match /users/{userId}/profile/data {
+      allow get: if isSignedIn() && userId == request.auth.uid;
+      allow create, update: if isSignedIn() 
+        && userId == request.auth.uid 
+        && isValidId(userId)
+        && isValidUserProfile(incoming());
+    }
+
+    match /users/{userId}/companions/{companionId} {
+      allow get: if isSignedIn() && userId == request.auth.uid;
+      allow list: if isSignedIn() && userId == request.auth.uid && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() 
+        && userId == request.auth.uid 
+        && isValidId(userId) 
+        && isValidId(companionId)
+        && isValidCompanion(incoming());
+      allow update: if isSignedIn() 
+        && userId == request.auth.uid 
+        && existing().userId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'gender', 'nationality', 'personality', 'interests', 'clothingStyle', 'clothing', 'clothingColor', 'hairstyle', 'hairColor', 'skinTone', 'eyes', 'height', 'glasses', 'updatedAt'])
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && isValidCompanion(incoming());
+      allow delete: if isSignedIn() && userId == request.auth.uid && existing().userId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && userId == request.auth.uid;
+        allow list: if isSignedIn() && userId == request.auth.uid;
+        allow create: if isSignedIn() 
+          && userId == request.auth.uid 
+          && isValidId(userId) 
+          && isValidId(companionId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId)/companions/$(companionId));
+        allow update: if isSignedIn() 
+          && userId == request.auth.uid 
+          && existing().userId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'reaction'])
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && isValidMessage(incoming());
+        allow delete: if isSignedIn() && userId == request.auth.uid;
+      }
+    }
+  }
+}

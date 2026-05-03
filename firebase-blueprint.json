@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "Companion": {
+      "title": "Companion",
+      "description": "Represents the AI companion configured by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "gender": { "type": "string" },
+        "personality": { "type": "string" },
+        "interests": { "type": "string", "description": "Interests mapping, or keep it generic" },
+        "clothingStyle": { "type": "string" },
+        "clothing": { "type": "string" },
+        "clothingColor": { "type": "string" },
+        "hairstyle": { "type": "string" },
+        "hairColor": { "type": "string" },
+        "skinTone": { "type": "string" },
+        "eyes": { "type": "string" },
+        "height": { "type": "string" },
+        "glasses": { "type": "boolean" },
+        "createdAt": { "type": "number", "description": "Server timestamp" },
+        "updatedAt": { "type": "number", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "role", "gender", "personality", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A chat message between the user and the companion.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "reaction": { "type": "string" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/companions/{companionId}": {
+      "schema": { "$ref": "#/entities/Companion" },
+      "description": "The companion configured by the user."
+    },
+    "/users/{userId}/companions/{companionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages belonging to a specific companion."
+    }
+  }
+}
